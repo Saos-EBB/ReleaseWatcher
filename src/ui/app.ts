@@ -491,7 +491,7 @@ function toDateStr(d: Date): string {
 function escapeHtml(s: string): string {
   const div = document.createElement("div");
   div.textContent = s;
-  return div.innerHTML;
+  return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 function toast(msg: string, isError = false) {
