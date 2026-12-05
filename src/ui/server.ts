@@ -15,13 +15,39 @@ import { fetchOmdbByImdbId, fetchOmdbByTitle } from "../sources/omdb";
 import type { TitleStatus, TitleType } from "../core/types";
 import indexHtml from "./index.html";
 
+const PORT = 3000;
+const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
+const ALLOWED_ORIGINS = new Set([`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`]);
+
+// Blocks DNS rebinding (Host check) and cross-site requests (Origin / Content-Type check).
+function guardRequest(req: Request): Response | null {
+  if (!ALLOWED_HOSTS.has(req.headers.get("host") ?? "")) {
+    return Response.json({ error: "Forbidden host" }, { status: 403 });
+  }
+  const origin = req.headers.get("origin");
+  if (origin !== null && !ALLOWED_ORIGINS.has(origin)) {
+    return Response.json({ error: "Forbidden origin" }, { status: 403 });
+  }
+  const bodyMethod = req.method === "PATCH" || (req.method === "POST" && new URL(req.url).pathname === "/api/titles");
+  if (bodyMethod && !(req.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {
+    return Response.json({ error: "Content-Type must be application/json" }, { status: 415 });
+  }
+  return null;
+}
+
 Bun.serve({
-  port: 3000,
+  hostname: "127.0.0.1",
+  port: PORT,
   routes: {
     "/": indexHtml,
   },
   async fetch(req) {
     const url = new URL(req.url);
+
+    if (url.pathname.startsWith("/api/")) {
+      const denied = guardRequest(req);
+      if (denied) return denied;
+    }
 
     // API: Search
     if (url.pathname === "/api/search" && req.method === "GET") {
